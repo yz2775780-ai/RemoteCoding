@@ -1,7 +1,9 @@
 {
   "name": "remote-coding-local",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
+    "assistant:build": "node local/build-assistant.mjs",
     "start": "node local/start.mjs",
     "reset-key": "node local/start.mjs --reset-key",
     "test": "node --test local/test.mjs"
@@ -9,6 +11,5 @@
   "engines": {
     "node": ">=22"
   },
-  "license": "Apache-2.0",
-  "version": "0.3.2"
+  "version": "0.3.3"
 }

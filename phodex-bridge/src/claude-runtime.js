@@ -160,7 +160,10 @@ function history(messages, save) {
   return recent;
 }
 
-function createClaudeRuntime(notify, catalog, execution) {
+function createClaudeRuntime(notify, catalog, execution, profile=null) {
+  const options=profile ? {env:{...process.env,ANTHROPIC_BASE_URL:profile.base,
+    ANTHROPIC_API_KEY:profile.key,ANTHROPIC_AUTH_TOKEN:"",ANTHROPIC_MODEL:profile.model},
+    settingSources:[]} : {};
   const policy = rules.safePolicy(execution);
   const permissions = rules.confirmed(policy);
   const drafts = new Map();
@@ -170,7 +173,7 @@ function createClaudeRuntime(notify, catalog, execution) {
   let closed = false;
 
   async function models(refresh) {
-    await requireProvider();
+    if(!profile) await requireProvider();
     const runtime = await sdk();
     const path = await executable();
     const controller = new AbortController();
@@ -178,7 +181,7 @@ function createClaudeRuntime(notify, catalog, execution) {
     let query;
     const native = async () => {
       query = runtime.query({ prompt:(async function* () {})(), options:{
-        pathToClaudeCodeExecutable:path, cwd:homedir(), settingSources:["user"], persistSession:false,
+        pathToClaudeCodeExecutable:path, cwd:homedir(), settingSources:["user"], ...options, persistSession:false,
         abortController:controller, tools:[], strictMcpConfig:true,
       } });
       return query.supportedModels();
@@ -322,7 +325,7 @@ function createClaudeRuntime(notify, catalog, execution) {
         return {};
       }
       if (method !== "turn/start") throw Error("不支持此操作。");
-      await requireProvider();
+      if(!profile) await requireProvider();
       const { model, effort } = params;
       const prompt = textOf(params.input).trim();
       if (!prompt || (model && !validId(model)) ||
@@ -338,7 +341,7 @@ function createClaudeRuntime(notify, catalog, execution) {
       const query = runtime.query({ prompt, options:{
         cwd:thread.cwd, pathToClaudeCodeExecutable:path, abortController:controller,
         ...(info ? { resume:session } : { sessionId:session }), includePartialMessages:true,
-        ...rules.claudeOptions(policy, thread.cwd),
+        ...rules.claudeOptions(policy, thread.cwd), ...options,
         ...(model ? { model } : {}), ...(effort ? { effort } : {}),
       } });
       const run = { controller, turn, query, before, info:{ ...thread,

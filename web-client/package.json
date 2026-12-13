@@ -1,6 +1,7 @@
 {
   "name": "remodex-web",
   "private": true,
+  "license": "SEE LICENSE IN ../LICENSE",
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test test/*.test.mjs"
@@ -14,6 +15,5 @@
     "mermaid": "11.17.2",
     "pdfjs-dist": "5.4.624",
     "tweetnacl": "1.0.3"
-  },
-  "license": "Apache-2.0"
+  }
 }

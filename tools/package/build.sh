@@ -13,7 +13,7 @@ rev=$(git rev-parse HEAD)
 work=$(mktemp -d)
 cleanup(){ "$py" -c 'import sys,shutil;shutil.rmtree(sys.argv[1])' "$work"; }
 trap cleanup EXIT
-git -c core.autocrlf=false archive "$rev" LICENSE tools/package AGENTS.md README.md NOTICE THIRD_PARTY_NOTICES.md docs/usage.md local web-client relay phodex-bridge/src phodex-bridge/package.json phodex-bridge/package-lock.json | tar xf - -C "$work"
+git -c core.autocrlf=false archive "$rev" LICENSE Apache-2.0.txt tools/package AGENTS.md README.md NOTICE THIRD_PARTY_NOTICES.md docs/usage.md local web-client relay phodex-bridge/src phodex-bridge/package.json phodex-bridge/package-lock.json | tar xf - -C "$work"
 (
   cd "$work"
   for dir in tools/package phodex-bridge web-client relay; do

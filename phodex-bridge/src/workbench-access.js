@@ -39,12 +39,13 @@ function project(access, cwd) {
 function writeAllowed(root, cwd, file) {
   try {
     if (typeof file !== "string" || !file || !root) return false;
+    if (fs.realpathSync(root)!==root) return false;
     const target = path.resolve(cwd,file);
     if (!inside(root,target)) return false;
     // Deny links, junctions and multiply linked files rather than following them.
     let cursor = root;
     for (const piece of path.relative(root,target).split(path.sep)) {
-      if (/^(\.git|\.codex|\.claude)$/i.test(piece) || piece.includes(":")) return false;
+      if (/^(\.git|\.codex|\.claude|\.rc-free|\.remotecoding|\.ssh)$/i.test(piece) || piece.includes(":")) return false;
       cursor = path.join(cursor,piece);
       const st = fs.lstatSync(cursor,{throwIfNoEntry:false});
       if (!st) continue;
@@ -105,13 +106,14 @@ function createGate(access) {
       if (!questions.delete(id) || !msg.result?.answers) throw Error("电脑未授权该响应");
       return JSON.stringify({id,result:{answers:msg.result.answers}});
     }
+    const assistant = method.startsWith("assistant/");
     const claude = method.startsWith("claude/");
-    const name = claude ? method.slice(7) : method;
+    const name = assistant ? method.slice(10) : claude ? method.slice(7) : method;
     if (!fields.has(name) || !params || typeof params !== "object") throw Error("电脑未授权该操作");
     const clean = Object.fromEntries(fields.get(name).filter(k=>Object.hasOwn(params,k)).map(k=>[k,params[k]]));
     if (name === "thread/start" || name === "thread/resume") {
-      if (name === "thread/start") clean.cwd = project(access,clean.cwd);
-      if (!claude) {
+      if (!assistant && name === "thread/start") clean.cwd = project(access,clean.cwd);
+      if (!claude && !assistant) {
         if (access.workspace) clean.cwd = access.workspace;
         clean.sandbox = access.mode;
         clean.approvalPolicy = "never";
@@ -120,11 +122,12 @@ function createGate(access) {
       }
     }
     if (name === "turn/start") {
+      if (assistant && Object.hasOwn(params,"document")) clean.document=params.document;
       if (!Array.isArray(clean.input) || !clean.input.every(x=>x?.type==="text" && typeof x.text==="string")) {
         throw Error("仅支持文本输入");
       }
       clean.input = clean.input.map(({text})=>({type:"text",text,text_elements:[]}));
-      if (!claude) {
+      if (!claude && !assistant) {
         if (!verified.has(clean.threadId)) throw Error("请先重新打开会话，确认电脑权限");
         clean.approvalPolicy = "never";
         clean.sandboxPolicy = confirmed(access).sandbox;
@@ -139,4 +142,4 @@ function createGate(access) {
   }
   return {authorize,observe};
 }
-module.exports = { policy, safePolicy, confirmed, project, claudeOptions, createGate };
+module.exports = { writeAllowed, policy, safePolicy, confirmed, project, claudeOptions, createGate };

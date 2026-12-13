@@ -64,7 +64,7 @@ function sharedEngine(dispatch, deliver) {
       return;
     }
     const thread = params?.threadId;
-    const action = method.replace(/^claude\//,"");
+    const action = method.replace(/^(?:claude|assistant)\//,"");
     const target = {client,id};
     const fail = message => reply(client,{id,error:{code:-32001,message}});
     if (method === "initialize" && initializing) {
@@ -125,8 +125,8 @@ function sharedEngine(dispatch, deliver) {
           for (const question of questions.values()) reply(target.client,question);
         }
       }
-      if (result && /^(claude\/)?thread\/(start|delete)$/.test(request.method)) {
-        broadcast(JSON.stringify({method:"web/catalogChanged",params:{claude:request.method.startsWith("claude/")}}));
+      if (result && /^((?:claude|assistant)\/)?thread\/(start|delete)$/.test(request.method)) {
+        broadcast(JSON.stringify({method:"web/catalogChanged",params:{assistant:request.method.startsWith("assistant/"),claude:request.method.startsWith("claude/")}}));
       }
       return;
     }
@@ -143,6 +143,6 @@ function sharedEngine(dispatch, deliver) {
     }
     broadcast(raw);
   }
-  return {accept,receive,forget};
+  return {accept,receive,forget,busy:()=>running.size>0};
 }
 module.exports = {sharedEngine};

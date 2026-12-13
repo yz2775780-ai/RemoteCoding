@@ -1,7 +1,7 @@
 {
   "name": "remodex-relay",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN ../LICENSE",
   "type": "commonjs",
   "scripts": {
     "start": "node ./server.js",

@@ -72,9 +72,9 @@ go = Path(subprocess.check_output(["go","env","GOROOT"],text=True).strip())
 notices += ["## Node.js runtime",Path("node-license.txt").read_text()]
 notices += ["## Go runtime",next(p.read_text() for p in (go/"LICENSE", go.parent/"LICENSE") if p.exists())]
 files = {exe:(tools/exe).read_bytes(),
-         "Apache-2.0.txt":Path("LICENSE").read_bytes(),
+         "Apache-2.0.txt":Path("Apache-2.0.txt").read_bytes(),
          "THIRD_PARTY_NOTICES.md":"\n\n".join(notices).encode(),
-         "NOTICE.txt":b"RemoteCoding - free to use. See Apache-2.0.txt and THIRD_PARTY_NOTICES.md.\nRemoteCoding modifies Remodex by Emanuele Di Pietro.\n"}
+         "NOTICE.txt":b"RemoteCoding. See LICENSE and THIRD_PARTY_NOTICES.md.\nRemoteCoding modifies Remodex by Emanuele Di Pietro.\n"}
 out.mkdir(mode=0o700, parents=True)
 (out/"audit.json").write_text(json.dumps({
     "resources":audit, "notices":hashlib.sha256(files["THIRD_PARTY_NOTICES.md"]).hexdigest()

@@ -940,6 +940,7 @@ function startBridge({
   const claude = transportOnly ? null : require("./claude-runtime").createClaudeRuntime(message => {
     sendApplicationResponse(JSON.stringify(message), message);
   }, catalog, access);
+  const adapters = new Map([["claude",claude]]);
   const openCodeRuntime = transportOnly ? null : createOpenCodeRuntime({
     onNotification(message) {
       if (message.method === "thread/started" && message.params?.thread?.id) {
@@ -1312,19 +1313,20 @@ function startBridge({
     if (rejectDesktopHandoffMutation(parsedMessage)) return;
     const method = parsedMessage?.method;
     if (method === "web/engines") {
-      sendApplicationResponse(JSON.stringify({ id:parsedMessage.id, result:{ claude:claude.enabled, access:gate ? access : undefined } }));
-      return;
+      const result = {claude:claude.enabled,access:gate ? access : undefined};
+      return sendApplicationResponse(JSON.stringify({id:parsedMessage.id,result}));
     }
-    if (method === "web/modelCatalog" || (typeof method === "string" && method.startsWith("claude/"))) {
+    const split = typeof method === "string" ? method.indexOf("/") : -1;
+    const adapter = split > 0 ? adapters.get(method.slice(0,split)) : null;
+    if (adapter || method === "web/modelCatalog") {
       const { id, params } = parsedMessage;
       Promise.resolve().then(async () => {
-        const result = method === "web/modelCatalog"
-          ? await catalog("codex", params?.refresh)
-          : await claude.handle(method.slice(7), params);
+        const result = adapter ? await adapter.handle(method.slice(split+1),params)
+          : await catalog("codex", params?.refresh);
         sendApplicationResponse(JSON.stringify({ id, result }));
       }).catch(error => {
-        const safe = typeof error?.message === "string" && /^(请先在 Mac|此桥接|项目目录|此会话|当前任务|找不到这条|缺少会话|消息或模型)/.test(error.message)
-          ? error : new Error("Mac 无法完成操作，请检查本机 CLI 和配置。");
+        const safe = typeof error?.message === "string" && /^(附件无效|服务地址已更换|请先在 Mac|此桥接|项目目录|此会话|当前任务|找不到这条|缺少会话|消息或模型)/.test(error.message)
+          ? error : new Error("电脑无法完成操作，请检查本机 CLI 和配置。");
         sendApplicationResponse(createJsonRpcErrorResponse(id, safe, "web_runtime_failed"));
       });
       return;

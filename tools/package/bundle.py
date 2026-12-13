@@ -8,7 +8,7 @@ def bundled_docs(version, target, checksum):
     cmd = r".\RemoteCoding.exe" if target.startswith("windows-") else "./RemoteCoding"
     text = f"""# RemoteCoding {version} · {target}
 
-本地构建的可选启动器。确认来源并核对可执行文件 SHA-256：{checksum}
+本地构建的可选启动器。请先阅读随包的 LICENSE 和 Apache-2.0.txt。确认来源并核对可执行文件 SHA-256：{checksum}
 
 ```
 {cmd} install
@@ -26,7 +26,7 @@ npm install --prefix "$HOME/.rc-free/claude" --ignore-scripts --omit=optional @a
 ```
 """
     return {"START-HERE.md": text.encode(), **{
-        name:(ROOT/name).read_bytes() for name in ("AGENTS.md","README.md","docs/usage.md","NOTICE")
+        name:(ROOT/name).read_bytes() for name in ("AGENTS.md","README.md","docs/usage.md","NOTICE","LICENSE","Apache-2.0.txt")
     }}
 
 
@@ -34,6 +34,6 @@ def check_bundle(z, version, target):
     import hashlib
     exe = "RemoteCoding.exe" if target.startswith("windows-") else "RemoteCoding"
     docs = bundled_docs(version, target, hashlib.sha256(z.read(exe)).hexdigest())
-    names = set(docs) | {exe,"Apache-2.0.txt","THIRD_PARTY_NOTICES.md","NOTICE.txt"}
+    names = set(docs) | {exe,"THIRD_PARTY_NOTICES.md","NOTICE.txt"}
     if sorted(z.namelist()) != sorted(names) or any(z.read(k) != v for k,v in docs.items()):
         raise ValueError("Unexpected files or guides")

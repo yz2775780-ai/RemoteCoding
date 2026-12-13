@@ -7,3 +7,4 @@ device state, encrypted transport, session handling, relay routing, dependencies
 and related tests. They added the local workbench, browser UI, engine adapters,
 community relay support, documentation and build tools.
 The upstream Apache License 2.0 and existing attribution are retained.
+See Apache-2.0.txt for upstream terms and LICENSE for the RemoteCoding Community License.

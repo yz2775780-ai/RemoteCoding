@@ -2,15 +2,19 @@
 
 **电脑跑 Codex 或 Claude Code，手机浏览器接着聊。** 离开工位后，查看任务进度、展开命令输出，或者接着上一轮继续提问。项目和执行环境留在自己的电脑上。
 
-[源码安装](docs/installation.md) · [手机配对](docs/usage.md) · [自建中继](docs/deployment.md) · [常见问题](docs/FAQ.md) · [Apache-2.0](LICENSE)
+[源码安装](docs/installation.md) · [手机配对](docs/usage.md) · [自建中继](docs/deployment.md) · [常见问题](docs/FAQ.md) · [社区许可与商业授权](LICENSE)
 
 ![RemoteCoding 使用流程，从开启远程、显示配对二维码到手机扫码和接续会话](docs/quickstart.png)
 
 图中界面由 v0.2.7 前端渲染，连接状态和对话为示例。
 
+## 使用许可
+
+本版采用 [RemoteCoding 社区许可证](LICENSE)。个人使用、学习研究、非商业二次开发和企业内部自用免费。转售、换皮销售、对外收费服务或集成到对外提供的商业产品中，须事先取得书面商业授权。商业授权请联系微信 `vx1498375239`。此前 Apache-2.0 版本与第三方材料保留原许可。
+
 ## 选择运行方式
 
-- **源码版**　本仓库代码按 [Apache-2.0](LICENSE) 开放。可按下方步骤启动，也可让 AI 助手从 [AGENTS.md](AGENTS.md) 开始安装。
+- **源码版**　可按下方步骤启动，也可让 AI 助手从 [AGENTS.md](AGENTS.md) 开始安装。
 - **桌面版**　[下载 v0.3.1](https://github.com/yz2775780-ai/RemoteCoding/releases/tag/v0.3.1) 的六个平台安装包及 SHA256SUMS，按[桌面安装指南](https://github.com/yz2775780-ai/RemoteCoding/blob/v0.3.1/docs/installation.md) 校验。旧包按[随版许可](https://github.com/yz2775780-ai/RemoteCoding/blob/v0.3.1/LICENSE.md) 使用。
 
 两种方式共用默认端口，数据目录独立。切换前先退出正在运行的工作台，参阅[迁移说明](docs/installation.md)。
@@ -19,7 +23,7 @@
 
 欢迎加入 **QQ 群 1137645739**，交流 AI 编程、远程开发和自建中继经验。想参与开发，可以在 [Issues](https://github.com/yz2775780-ai/RemoteCoding/issues) 讨论需求，或按[贡献指南](CONTRIBUTING.md)提交改进。微信联系 `vx1498375239`。
 
-交流时请隐藏管理密钥、二维码、访问令牌和个人项目内容。软件、公益中继和群交流均免费，使用无需加群。
+交流时请隐藏管理密钥、二维码、访问令牌和个人项目内容。社区许可范围内使用软件免费，公益中继和群交流免费，使用无需加群。
 
 ## 三步上手
 

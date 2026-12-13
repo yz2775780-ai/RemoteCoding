@@ -1,3 +1,4 @@
+// Modified by RemoteCoding contributors. See NOTICE.
 // FILE: codex-transport.js
 // Purpose: Abstracts the Codex-side transport so the bridge can talk to either a spawned app-server or an existing WebSocket endpoint.
 // Layer: CLI helper
@@ -181,12 +182,30 @@ function createCodexLaunchPlans({
   fsImpl = fs,
   pathImpl = path,
 } = {}) {
+  const args=[...LOCAL_APP_SERVER_ARGS];
+  const childEnv={...env};
+  if(env.RC_CODEX_CONFIG) {
+    const {model,base,key}=JSON.parse(env.RC_CODEX_CONFIG);
+    delete childEnv.RC_CODEX_CONFIG;
+    childEnv.RC_MODEL_KEY=key;
+    args.push("-c","model="+JSON.stringify(model),"-c",'model_provider="rc_managed"',
+      "-c",'model_providers.rc_managed={name="RemoteCoding",wire_api="responses",env_key="RC_MODEL_KEY",base_url='+JSON.stringify(base)+'}');
+  }
   const sharedOptions = {
     stdio: ["pipe", "pipe", "pipe"],
-    env: { ...env },
+    env: childEnv,
   };
 
   if (platform === "win32") {
+    if(env.RC_CODEX_CONFIG) {
+      // Never put configuration values on a command interpreter command line.
+      for(const dir of (env.PATH||"").split(";").filter(p=>path.win32.isAbsolute(p))) {
+        const exe=path.win32.join(dir,"codex.exe"), js=path.win32.join(dir,"node_modules/@openai/codex/bin/codex.js");
+        if(fsImpl.existsSync(exe)) return [{command:exe,args,options:sharedOptions,description:"Codex"}];
+        if(fsImpl.existsSync(js)) return [{command:process.execPath,args:[js,...args],options:sharedOptions,description:"Codex"}];
+      }
+      throw Error("未找到 Codex 可执行文件");
+    }
     return [{
       command: env.ComSpec || "cmd.exe",
       args: ["/d", "/c", `codex ${LOCAL_APP_SERVER_ARGS.join(" ")}`],
@@ -200,7 +219,7 @@ function createCodexLaunchPlans({
 
   const launches = [{
     command: "codex",
-    args: LOCAL_APP_SERVER_ARGS,
+    args,
     options: sharedOptions,
     description: "`codex app-server`",
   }];
@@ -212,7 +231,7 @@ function createCodexLaunchPlans({
   if (bundledCommand) {
     launches.push({
       command: bundledCommand,
-      args: LOCAL_APP_SERVER_ARGS,
+      args,
       options: sharedOptions,
       description: `\`${bundledCommand} app-server\``,
     });

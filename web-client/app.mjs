@@ -100,18 +100,145 @@ let generation = 0;
 let modelRequest = 0;
 let modelState = "idle";
 let defaultModel;
-const engineName = () => engine === "claude" ? "Claude Code" : "Codex";
-const rpc = method => engine === "claude" ? "claude/" + method : method;
-const threadKey = () => engine === "codex" ? "thread" : "claudeThread";
-
+const engines = {assistant:"智能助手",codex:"Codex",claude:"Claude Code"};
+let capabilities = {};
+const engineName = () => engines[engine];
+const rpc = method => engine === "codex" ? method : engine + "/" + method;
+const threadKey = () => engine === "codex" ? "thread" : engine + "Thread";
+const popup = el("engineMenu");
+for (const id of ["engines","activePicker"]) el(id).onclick = event => {
+  const rect = event.currentTarget.getBoundingClientRect();
+  popup.style.setProperty("--x", Math.max(6,Math.min(rect.left,innerWidth-350))+"px");
+  popup.style.setProperty("--y", Math.max(6,Math.min(rect.bottom+6,innerHeight-290))+"px");
+};
+const panel=el("providerPanel");
+let editing, pollCenter, centerVersion=0;
+const info=el("providerError");
+function settings() {
+  popup.hidePopover();
+  info.textContent="";
+  panel.showModal();
+  showCenter();
+  refreshCenter();
+}
+function showCenter() {
+  editing=null;
+  el("providerForm").reset();
+  el("providerForm").hidden=true;
+  el("centerList").hidden=false;
+  el("centerTitle").textContent="引擎中心";
+  const rows=el("engineRows");
+  rows.replaceChildren();
+  el("detected").textContent=(capabilities.available?.source==="AionCore"?"AionCore":"本机检测")+" · "+(localMode?"本机工作台":"已连接电脑");
+  el("centerNote").textContent=localMode?"独立配置仅在工作台生效，原有 CLI 登录和会话会保留。":
+    "切换使用电脑上的引擎。请在电脑本机的引擎中心配置服务和密钥。";
+  for(const [name,label] of Object.entries(engines)) {
+    const meta=capabilities.details?.[name]||{};
+    const built=name==="assistant", installed=built || capabilities.available?.[name];
+    const installing=meta.job==="installing";
+    const card=document.createElement("section");
+    card.className="engineCard "+name;
+    card.classList.toggle("chosen",engine===name);
+    card.innerHTML='<div class="engineIcon"></div><div class="engineCopy"><strong></strong><small></small></div><div class="engineActions"></div>';
+    card.querySelector(".engineIcon").textContent={assistant:"✦",codex:"❯_",claude:"✳"}[name];
+    card.querySelector("strong").textContent=label;
+    card.querySelector("small").textContent=built?"内置 · "+(meta.custom?"已配置":"等待配置"):
+      installing?"安装中，请稍候…":!installed?(meta.job==="failed"?"安装失败，请检查网络和 npm":"未安装"):
+      [meta.warning?"检测异常":meta.version || "已检测",meta.custom?"独立配置":"系统配置"].join(" · ");
+    function action(title,callback,disabled=false) {
+      const button=document.createElement("button");
+      button.type="button";button.textContent=title;button.disabled=disabled;
+      button.onclick=callback;
+      card.lastChild.append(button);
+    }
+    if(localMode && installed) action("配置",()=>configure(name));
+    if(!installed) {
+      const allowed=localMode||currentAccess.mode==="danger-full-access";
+      action(installing?"安装中":!allowed?"电脑端安装":meta.job==="failed"?"重试安装":"一键安装",async e=>{
+        e.currentTarget.disabled=true;
+        try {
+          info.textContent="";
+          await link.request("web/install",{name});
+          await refreshCenter();
+        } catch(error) {info.textContent=error.message;showCenter();}
+      },installing||!allowed);
+    } else action(engine===name?"使用中":"切换",()=>{panel.close();switchEngine(name)},engine===name||!!selected?.busy);
+    rows.append(card);
+  }
+}
+async function refreshCenter() {
+  const client=link, version=++centerVersion;
+  clearTimeout(pollCenter);
+  el("scanEngines").disabled=true;
+  try {
+    const result=await client.request("web/engines",{});
+    if(client!==link || version!==centerVersion || !panel.open) return;
+    Object.assign(capabilities,result);
+    engineUI();
+    if(!editing) showCenter();
+    if(Object.values(result.details||{}).some(row=>row.job==="installing"))
+      pollCenter=setTimeout(refreshCenter,1800);
+  } catch(error) {info.textContent=error.message;}
+  finally {if(version===centerVersion) el("scanEngines").disabled=false;}
+}
+function configure(name) {
+  if(!localMode) return;
+  editing=name;
+  info.textContent="";
+  el("centerTitle").textContent="配置"+(name==="assistant"?"":" ")+engines[name];
+  el("centerList").hidden=true;
+  const form=el("providerForm");
+  form.hidden=false;
+  form.elements.key.required=name!=="assistant";
+  form.elements.key.placeholder=name==="assistant"?"免密本地服务可留空":"输入新的 API Key";
+  el("serviceType").textContent={assistant:"OpenAI 兼容 · Chat Completions",codex:"OpenAI 兼容 · Responses",claude:"Anthropic 兼容 · Messages"}[name];
+  form.elements.base.placeholder=name==="claude"?"https://api.anthropic.com":"https://…/v1";
+  el("resetService").hidden=!capabilities.details?.[name]?.custom;
+  el("resetService").textContent=name==="assistant"?"清除配置":"恢复系统配置";
+  form.elements.base.focus();
+}
+async function saveEngine(reset) {
+  const name=editing, client=link;
+  if(!localMode || !name || !client) return;
+  const values=reset?{reset:true}:Object.fromEntries(new FormData(el("providerForm")));
+  el("providerFields").disabled=true;
+  try {
+    await client.request("web/configure",{...values,name});
+    if(link!==client) return;
+    if(capabilities.details?.[name]) capabilities.details[name].custom=!reset;
+    panel.close();
+    if(engine!==name) await switchEngine(name);
+    else if(name==="assistant") {
+      if(selected?.fresh) await loadModels(true);
+      else {await loadModels(true);await newAssistant();}
+    } else {
+      sessionStorage.removeItem(threadKey());
+      await switchEngine(name,true);
+    }
+  } catch(error) {info.textContent=error.message;}
+  finally {el("providerFields").disabled=false;}
+}
+el("scanEngines").onclick=refreshCenter;
+el("resetService").onclick=()=>{if(confirm("移除工作台中这项独立配置？原生 CLI 文件和历史会话将保留。")) saveEngine(true)};
+el("cancelService").onclick=()=>{info.textContent="";showCenter();};
+for(const id of ["engineSettings","listCenter","chatCenter"]) el(id).onclick=settings;
+el("closeProvider").onclick=()=>panel.close();
+panel.onclose=()=>{clearTimeout(pollCenter);centerVersion++;editing=null;el("providerForm").reset()};
+el("providerForm").onsubmit=event=>{event.preventDefault();saveEngine(false)};
 function engineUI() {
   document.documentElement.dataset.engine = engine;
-  for (const name of ["codex", "claude"]) el(name).setAttribute("aria-pressed", String(engine === name));
-  el("prompt").placeholder = "给 " + engineName() + " 发消息…";
+  for (const name of Object.keys(engines)) {
+    el(name).setAttribute("aria-pressed", String(engine === name));
+    if (name !== "assistant") el(name).querySelector("small").textContent =
+      capabilities.available?.[name] ? "已检测" : capabilities.available ? "未检测到" : "";
+  }
+  el("engines").textContent = el("activePicker").textContent = (engine==="assistant"?"✦ ":"") + engineName();
+  el("prompt").placeholder = engine==="assistant" ? "输入你的需求…" : "给 " + engineName() + " 发消息…";
 }
 
-async function switchEngine(next) {
-  if (engine === next || !link || selected?.busy) return;
+async function switchEngine(next,force=false) {
+  if (!link || selected?.busy || (!force && engine===next)) return;
+  sessionStorage.setItem("engine",next);
   menu.close();
   if (selected) drafts.set(selected.id, el("prompt").value);
   selected = null;
@@ -123,18 +250,35 @@ async function switchEngine(next) {
   el("search").value = el("prompt").value = "";
   el("alert").hidden = true;
   engine = next;
-  sessionStorage.setItem("engine", engine);
   engineUI();
   await restoreEngine();
 }
-el("codex").onclick = () => switchEngine("codex");
-el("claude").onclick = () => switchEngine("claude");
+for (const name of Object.keys(engines)) el(name).onclick = () => {
+  popup.hidePopover();
+  if (name!=="assistant" && capabilities.available?.[name]===false) return settings();
+  switchEngine(name);
+};
+async function newAssistant() {
+  const client = link, version = ++generation;
+  try {
+    const result = await client.request("assistant/thread/start",{});
+    if (version!==generation || client!==link || engine!=="assistant") return;
+    checkAccess(result);
+    await openThread(result.thread,true);
+  } catch(error) { if (client===link) showError(error); }
+}
+for (const button of el("welcome").querySelectorAll("button")) button.onclick=()=>{
+  el("prompt").value=button.textContent+"：";
+  el("prompt").focus();
+  controls();
+};
 
 async function restoreEngine() {
   const version = ++generation;
   const last = sessionStorage.getItem(threadKey());
   loadModels();
   await loadThreads();
+  if (engine==="assistant" && !last && !selected && generation===version && link) return newAssistant();
   if (link && generation === version && last && !selected && !modal.open) openThread(threads.get(last) || { id:last });
 }
 
@@ -144,11 +288,12 @@ function modelKey(view) {
 
 function displayModels() {
   if (!selected) return;
+  el("configure").hidden=engine!=="assistant" || modelState!=="setup";
   const picker = el("model");
   const current = selected.override || selected.runtimeModel || defaultModel;
   picker.replaceChildren();
   if (modelState !== "ready") {
-    picker.add(new Option(current || (modelState === "error" ? "读取失败" : "加载中…"), ""));
+    picker.add(new Option(modelState==="setup" ? "待配置" : current || (modelState === "error" ? "读取失败" : "加载中…"), ""));
   } else {
     if (!current || !models.has(current)) {
       picker.add(new Option(current ? "请重新选择" : "电脑默认", ""));
@@ -187,11 +332,11 @@ async function loadModels(refresh = false) {
   models.clear();
   displayModels();
   try {
-    const claude = engine === "claude";
+    const external = engine !== "codex";
     const [page, native] = await Promise.all([
-      claude ? client.request("claude/model/list", { refresh }) :
+      external ? client.request(rpc("model/list"), { refresh }) :
         client.request("web/modelCatalog", { refresh }).catch(() => ({ source:"legacy", data:[] })),
-      claude ? [] : codexModels(client).catch(() => []),
+      external ? [] : codexModels(client).catch(() => []),
     ]);
     if (client !== link || version !== modelRequest) return;
     const remote = ["gateway", "cache"].includes(page.source);
@@ -202,6 +347,12 @@ async function loadModels(refresh = false) {
       const model = item.model || item.id;
       if (!model || item.hidden) continue;
       available.set(model, modelEffort(engine, item, cli.get(model)));
+    }
+    if (engine==="assistant") {
+      capabilities.documents = page.documents===true;
+      if (selected && !available.has(selected.runtimeModel)) selected.runtimeModel=null;
+      el("configure").hidden=!!available.size;
+      if (!available.size) { modelState="setup"; displayModels(); return; }
     }
     if (!available.size) throw Error("没有可用的模型，请检查电脑配置后刷新。");
     defaultModel = page.initial;
@@ -375,6 +526,7 @@ function disconnected(reason, code) {
   nextCursor = null;
   workspace.classList.remove("reading");
   modal.close();
+  if (panel.open) panel.close();
   if (localMode) return localUI.offline(reason);
   const retry = code === 1006 && saved && retryCount < 3 && (wasOnline || retryCount);
   pairingView(retry ? "连接中断，正在重连…" : reason);
@@ -408,7 +560,7 @@ async function connect(device, trusted, automatic = false) {
     showChat(false);
     if (!trusted) {
       sessionStorage.removeItem("thread");
-      sessionStorage.removeItem("claudeThread");
+      sessionStorage.removeItem("assistantThread"); sessionStorage.removeItem("claudeThread");
       sessionStorage.removeItem("engine");
       drafts.clear();
     }
@@ -416,11 +568,19 @@ async function connect(device, trusted, automatic = false) {
     catch { showError("浏览器无法保存配对，关闭后需要重新扫码。"); }
     if (link !== client) return;
     el("engines").hidden = true;
-    const capabilities = await client.request("web/engines", {}).catch(() => ({}));
+    const nextCapabilities = await client.request("web/engines", {}).catch(() => ({}));
     if (link !== client) return;
+    capabilities = nextCapabilities;
     followComputer(capabilities.access);
-    engine = capabilities.claude && sessionStorage.getItem("engine") === "claude" ? "claude" : "codex";
-    el("engines").hidden = !capabilities.claude;
+    const previous = sessionStorage.getItem("engine");
+    el("assistant").hidden = !capabilities.assistant;
+    el("engineSettings").hidden = !capabilities.center;
+    el("claude").hidden = !capabilities.claude;
+    engine = previous==="claude" && capabilities.claude ? "claude" :
+      previous==="codex" && capabilities.available?.codex!==false ? "codex" :
+      capabilities.assistant ? "assistant" : "codex";
+    el("listCenter").hidden=el("chatCenter").hidden=!capabilities.center;
+    el("engines").hidden = !capabilities.assistant && !capabilities.claude;
     engineUI();
     await restoreEngine();
   } catch (error) {
@@ -438,7 +598,7 @@ el("forget").onclick = () => dialog("忘记此设备？", "将从当前浏览器
   saved = null;
   drafts.clear();
   sessionStorage.removeItem("thread");
-  sessionStorage.removeItem("claudeThread");
+  sessionStorage.removeItem("assistantThread"); sessionStorage.removeItem("claudeThread");
   sessionStorage.removeItem("engine");
   modal.close();
   pairingView();
@@ -548,7 +708,9 @@ async function loadThreads(cursor = null) {
 el("refresh").onclick = () => loadThreads();
 el("more").onclick = () => loadThreads(nextCursor);
 el("search").oninput = renderThreads;
+el("configure").onclick=()=>{settings();if(localMode) configure("assistant")};
 el("new").onclick = () => {
+  if (engine==="assistant" && !capabilities.documents) return newAssistant();
   const client = link;
   dialog("新建会话", "确认 " + engineName() + " 要使用的电脑项目目录。", "创建会话", async () => {
     const cwd = el("cwd").value.trim();
@@ -558,17 +720,19 @@ el("new").onclick = () => {
     const { thread } = result;
     if (client !== link) return;
     modal.close();
-    threads.set(thread.id, thread);
+    if(engine!=="assistant") threads.set(thread.id, thread);
     openThread(thread, true, result.model, result.reasoningEffort);
   });
   el("cwd").hidden = false;
-  el("cwd").value = currentAccess.workspace || selected?.cwd || threads.values().next().value?.cwd || "";
+  el("cwd").value = currentAccess.workspace || selected?.cwd || threads.values().next().value?.cwd || capabilities.defaultDirectory || "";
   el("cwd").focus();
 };
 function showChat(visible) {
   clearExtras();
-  if (!visible) el("codex").disabled = el("claude").disabled = false;
+  if (!visible) el("assistant").disabled = el("codex").disabled = el("claude").disabled = false;
   workspace.classList.toggle("reading", visible);
+  el("engineBar").hidden=!visible || el("engines").hidden;
+  el("welcome").hidden=true;
   el("empty").hidden = visible;
   for (const id of ["chatHead", "history", "bottom"]) el(id).hidden = !visible;
 }
@@ -580,26 +744,36 @@ function fitInput() {
 function controls() {
   if (!selected) return;
   const { loading, running, busy, unavailable } = selected;
+  el("engineBar").hidden = el("engines").hidden;
+  const documents = engine==="assistant" && capabilities.documents;
+  el("attachText").hidden=!documents;
+  el("attachText").disabled=loading || running || busy || unavailable || modelState!=="ready";
+  el("attachment").hidden=!documents || !selected.attachment;
+  el("attachment").disabled=busy;
+  el("attachment").textContent=selected.attachment ? "随消息发送 · "+selected.attachment.name+"  ×" : "";
+  const welcome = engine==="assistant" && selected.fresh && !loading && !running && !busy;
+  el("welcome").hidden=!welcome;
+  el("history").hidden=!!welcome;
   const chosen = selected.override || selected.runtimeModel || defaultModel;
   const missing = modelState !== "ready" || (chosen && !models.has(chosen));
   el("retryModels").disabled = busy || running;
-  el("codex").disabled = el("claude").disabled = !!busy;
+  el("assistant").disabled = el("codex").disabled = el("claude").disabled = !!busy;
   el("model").disabled = loading || unavailable || running || busy || modelState !== "ready";
   el("effort").disabled = el("model").disabled;
   el("send").hidden = !busy && running;
   el("stop").hidden = !running || busy;
   el("send").disabled = loading || unavailable || busy || running || missing || !el("prompt").value.trim();
   el("prompt").disabled = loading || unavailable;
-  el("reload").disabled = loading || busy;
+  el("reload").disabled = loading || busy || (engine==="assistant" && selected.fresh);
   el("activity").textContent = loading ? "正在读取历史…" : unavailable ? "请重新读取会话"
-    : running && !selected.turnId ? "正在同步任务…" : permissions.get(currentAccess.mode)[0];
+    : running && !selected.turnId ? "正在同步任务…" : engine==="assistant" && !documents ? "文本对话" : permissions.get(currentAccess.mode)[0];
   renderApproval();
 }
 function applyEvent(method, params) {
   if (method === "turn/plan/updated" && selected.running && (!selected.turnId || params.turnId === selected.turnId)) {
     showPlan(params.plan);
   }
-  if (method === "turn/started") showPlan();
+  if (method === "turn/started") { selected.fresh=false; showPlan(); }
   if (method === "turn/started") {
     selected.running = true;
     selected.turnId = params.turn?.id || params.turnId;
@@ -620,7 +794,7 @@ function onEvent(packet) {
   const { method, params = {}, id } = packet;
   if (method === "web/engineStopped") return link?.close("电脑执行进程已退出，请重新连接。");
   if (method === "web/catalogChanged") {
-    if ((engine === "claude") === params.claude) scheduleThreadRefresh();
+    if (engine === (params.assistant ? "assistant" : params.claude ? "claude" : "codex")) scheduleThreadRefresh();
     return;
   }
   if (id != null) {
@@ -637,7 +811,7 @@ function onEvent(packet) {
   }
   if ((method === "turn/started" || method === "turn/completed") &&
       params.threadId && !params.remodexReplayedEvent &&
-      (engine === "claude") === params.threadId.startsWith("claude:")) {
+      engine === (params.threadId.startsWith("assistant:") ? "assistant" : params.threadId.startsWith("claude:") ? "claude" : "codex")) {
     const row = threads.get(params.threadId);
     if (method === "turn/started" && row) {
       row.status = {type:"active"};
@@ -695,16 +869,17 @@ el("reject").onclick = () => decide("decline");
 
 async function openThread(thread, fresh = false, runtimeModel = null, runtimeEffort = null) {
   if (selected) drafts.set(selected.id, el("prompt").value);
-  const view = selected = { id: thread.id, cwd: thread.cwd, events: [], loading:true, busy:false };
+  const view = selected = { fresh, id: thread.id, cwd: thread.cwd, events: [], loading:true, busy:false };
   view.runtimeEffort = runtimeEffort;
   view.runtimeModel = runtimeModel || thread.model;
-  try { view.override = localStorage.getItem(modelKey(view)); }
+  try { view.override = engine==="assistant" ? null : localStorage.getItem(modelKey(view)); }
   catch { view.override = null; }
   displayModels();
-  sessionStorage.setItem(threadKey(), view.id);
+  if (fresh && engine==="assistant") sessionStorage.removeItem(threadKey());
+  else sessionStorage.setItem(threadKey(), view.id);
   showChat(true);
   timeline.reset({});
-  el("title").textContent = title(thread);
+  el("title").textContent = fresh && engine==="assistant" ? "RemoteCoding" : title(thread);
   el("directory").textContent = thread.cwd || "";
   el("prompt").value = drafts.get(view.id) || "";
   fitInput();
@@ -725,7 +900,7 @@ async function openThread(thread, fresh = false, runtimeModel = null, runtimeEff
     }
     if (selected !== view) return;
     view.cwd = snapshot.cwd || view.cwd;
-    el("title").textContent = title(snapshot);
+    el("title").textContent = fresh && engine==="assistant" ? "RemoteCoding" : title(snapshot);
     el("directory").textContent = view.cwd || "";
     timeline.reset(snapshot);
     const current = activeTurn(snapshot);
@@ -762,17 +937,34 @@ el("prompt").onkeydown = event => {
     el("composer").requestSubmit();
   }
 };
+el("attachText").onclick=()=>el("documentInput").click();
+el("attachment").onclick=()=>{ if(selected) { delete selected.attachment; controls(); } };
+el("documentInput").onchange=async event=>{
+  const view=selected;
+  const file=event.target.files[0];
+  event.target.value="";
+  if (!file || !view || engine!=="assistant") return;
+  try {
+    if (file.size>65536 || !file.size) throw Error();
+    const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+    if (!text.trim() || text.includes("\0")) throw Error();
+    if (view!==selected || view.busy || view.running) return;
+    view.attachment={name:file.name,text};
+    controls();
+  } catch { showError("请选择不超过 64 KB 的非空 UTF-8 文本。"); }
+};
 el("composer").onsubmit = async event => {
   event.preventDefault();
   const view = selected;
   const original = el("prompt").value;
-  const model = view?.override || (engine === "claude" ? defaultModel : null);
+  const model = view?.override || (engine !== "codex" ? defaultModel : null);
   if (!view || view.running || view.busy || el("send").disabled) return;
   view.busy = true;
   timeline.pending();
   controls();
   try {
     const result = await link.request(rpc("turn/start"), {
+      ...(engine==="assistant" && view.attachment ? {document:view.attachment.text} : {}),
       threadId: view.id, remodexRuntimeSettingsVersion: 2,
       ...(model ? { model } : {}),
       ...(view.effort ? { effort: view.effort } : {}),
@@ -780,6 +972,8 @@ el("composer").onsubmit = async event => {
       input: [{ type:"text", text:original.trim(), text_elements:[] }],
     });
     if (selected !== view) return;
+    delete view.attachment;
+    if (engine==="assistant") { sessionStorage.setItem(threadKey(),view.id); scheduleThreadRefresh(); }
     if (el("prompt").value === original) {
       el("prompt").value = "";
       drafts.delete(view.id);

@@ -33,7 +33,7 @@ update(server, "server.listen(8787,", "server.listen(port,");
 update(server, "8787 端口", "本机端口");
 update("local/runtime.mjs",'const require = createRequire(new URL("../phodex-bridge/package.json", import.meta.url));','');
 update("local/runtime.mjs",'new URL("worker.cjs", import.meta.url)', 'join(__dirname,"worker.cjs")');
-update("local/runtime.mjs", '".remoteCoding"', '".rc-free"');
+for (const file of ["local/runtime.mjs","local/aion-runtime.cjs"]) update(file, '".remoteCoding"', '".rc-free"');
 update("local/control.mjs",'createRequire(new URL("../phodex-bridge/package.json", import.meta.url))','require');
 update("local/autostart.mjs",'fileURLToPath(new URL("./server.mjs", import.meta.url))','join(__dirname,"workbench.cjs")');
 update("local/autostart.mjs", "const launcher = null;", 'const launcher = join(__dirname,process.platform==="win32"?"RemoteCoding.exe":"RemoteCoding");');

@@ -153,6 +153,8 @@ pre { font:13px/1.6 ui-monospace,monospace; background:var(--subtle); padding:10
 #prompt { flex:1; padding:10px 8px; line-height:24px; max-height:140px; resize:none; min-width:0; outline:none }
 #send,#stop { border-radius:50% }
 #stop { background:var(--ink); color:var(--surface); font-size:20px }
+#attachment { max-width:100%; min-height:38px; padding:7px 12px; border-radius:12px; margin-bottom:6px; background:var(--selected); color:var(--accent); overflow-wrap:anywhere; font-size:13px }
+#attachText { color:var(--accent); flex:none }
 #options { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:0 3px 7px; font-size:13px; color:var(--muted) }
 #model,#effort { min-width:0; max-width:60%; height:40px; padding:0 8px; background:var(--tint); border:1px solid var(--line); color:var(--accent); border-radius:10px; font:500 15px system-ui }
 #model:disabled,#effort:disabled { opacity:.65 }
@@ -220,12 +222,66 @@ pre { font:13px/1.6 ui-monospace,monospace; background:var(--subtle); padding:10
 .answer td { border-top:1px solid var(--line) }
 .answer tr:nth-child(even) td { background:var(--paper) }
 
-#engines { display:flex; flex:none; padding:4px; border:1px solid var(--line); border-radius:14px; background:var(--subtle) }
-#engines button { flex:1; padding-inline:4px; height:40px; border-radius:10px; font-weight:600; font-size:14px; color:var(--muted) }
-#engines button[aria-pressed=true]::before {
-  content:""; flex:none; width:8px; height:8px; border-radius:50%; background:var(--brand)
+#engineBar,.picker,#engineMenu button,#welcome button { display:flex; align-items:center; gap:10px }
+.picker,#welcome button { background:var(--subtle); border:1px solid var(--line); border-radius:12px; padding:11px 14px; font-weight:500 }
+.picker::after { content:"⌄"; margin-left:auto }
+#engineBar { padding:10px 16px; justify-content:space-between }
+ .engineTop,.engineSource,.engineActions,#providerPanel header {display:flex; align-items:center;justify-content:space-between;gap:8px}
+.engineTop .picker {flex:1}
+.openCenter,#scanEngines {padding:0 8px;color:var(--accent);font-weight:600}
+.openCenter::before {content:"";width:7px;height:7px;background:var(--success);border-radius:50%}
+#engineMenu,#providerPanel { background:var(--surface); color:var(--ink); border:1px solid var(--edge); border-radius:18px; padding:14px; box-shadow:0 16px 48px #0003; width:min(340px,94vw) }
+#engineMenu { position:fixed; margin:0; inset:var(--y,80px) auto auto var(--x,10px) }
+#engineMenu strong { display:block; padding:8px 10px }
+#engineMenu button { width:100%; padding:12px 10px; border-radius:10px; justify-content:flex-start }
+#engineMenu button:hover,#welcome button:hover,.picker:hover { background:var(--hover) }
+#engineMenu [aria-pressed=true] { background:var(--selected); color:var(--accent) }
+#engineMenu [aria-pressed=true]::after { content:"✓" }
+#engineMenu i { color:#659aff; font: bold 19px monospace; width:24px }
+#claude i { color:#d87449 }
+#engineMenu small,#engineMenu span { margin-left:auto; font-size:13px; color:var(--muted) }
+#engineSettings { border-top:1px solid var(--line); margin-top:6px }
+#providerPanel {width:min(560px,94vw);padding:22px;max-height:90dvh;overflow:auto}
+#providerPanel h2 {font-size:21px}
+#providerPanel header {margin-bottom:0}
+#closeProvider {font-size:25px;width:44px;color:var(--secondary)}
+.engineSource {margin-bottom:10px}
+#providerPanel small,#centerNote,#serviceType {color:var(--muted);font-size:13px;line-height:1.55}
+#engineRows {display:grid;gap:10px}
+.engineCard {display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:12px;padding:15px;border:1px solid var(--line);border-radius:16px}
+.engineCard.chosen {background:var(--tint);border-color:var(--rim)}
+.engineCopy {display:grid;gap:4px}
+.engineIcon {width:40px;height:40px;display:grid;place-items:center;background:var(--selected);color:var(--brand);border-radius:12px;font:bold 20px monospace}
+.assistant .engineIcon {background:#315ce0;color:white}
+.claude .engineIcon {background:#fce4d7;color:#a94320}
+.engineActions button {background:var(--subtle);padding:0 13px}
+.engineActions button:last-child {background:var(--action);color:var(--on-action,white)}
+.chosen .engineActions button:last-child {background:transparent;opacity:1;color:var(--accent)}
+#centerNote {margin:16px 0 0}
+#providerError:not(:empty) {display:block;margin-top:12px}
+#serviceType {padding-bottom:16px}
+#providerFields div {display:flex;justify-content:space-between}
+#resetService {color:var(--danger)}
+@media(max-width:510px) {
+ #providerPanel {padding:16px}
+ .engineCard {grid-template-columns:40px 1fr;gap:10px;padding:12px}
+ .engineActions {grid-column:1/-1;justify-content:flex-end}
+ .engineActions button {flex:1}
+ .engineCard:not(:has(.engineActions button:nth-child(2))) {grid-template-columns:36px 1fr auto}
+ .engineCard:not(:has(.engineActions button:nth-child(2))) .engineActions {grid-column:auto}
+ .engineIcon {width:36px;height:36px}
 }
-#engines button[aria-pressed=true] { color:var(--accent); background:var(--surface); box-shadow:0 1px 4px #10182b18 }
+#providerForm,#providerFields,#providerFields label { display:grid; gap:10px }
+#providerFields { border:0; margin:0; padding:0; min-width:0 }
+#providerFields input { margin:0; width:100%; padding:10px; border:1px solid var(--line); background:var(--paper); border-radius:9px; color:inherit }
+#providerForm button { min-height:42px; border-radius:12px }
+#providerForm p,#providerForm small { color:var(--muted); font-size:13px; line-height:1.6 }
+#providerError { color:var(--danger) }
+#welcome { width:min(320px,85%); margin:auto; text-align:center; overflow:auto; padding:16px 0 }
+#welcome b { font-size:50px; color:#659aff }
+#welcome h2 { margin:10px 0 22px; font-size:24px }
+#welcome button { width:100%; margin:10px 0; font-size:15px }
+#welcome button::after { content:"→"; margin-left:auto }
 #retryModels { padding:6px 8px; color:var(--accent); min-height:36px; font-size:13px }
 
 #localGate { min-height:100dvh; padding:24px; display:grid; place-items:center; background:radial-gradient(ellipse at top,var(--halo),var(--paper) 65%) }

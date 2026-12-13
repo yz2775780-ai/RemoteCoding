@@ -92,7 +92,7 @@
             </select>
             <input id="accessRoot" aria-label="项目目录" placeholder="项目文件夹的绝对路径" hidden disabled>
             <p id="accessHint"></p>
-            <small>Codex 和 Claude Code 共用此设置，已配对手机自动跟随。</small>
+            <small>智能助手、Codex 和 Claude Code 共用此设置，已配对手机自动跟随。</small>
             <div class="panelRow"><span id="accessNote" role="status"></span><button id="saveAccess" disabled>保存权限</button></div>
           </form>
         </details>
@@ -159,10 +159,7 @@
         <label class="appearance" title="外观模式"></label>
         <button id="new" class="primary square" aria-label="新建会话"><svg><use href="#plus"/></svg></button>
       </header>
-      <nav id="engines" aria-label="选择开发工具" hidden>
-        <button id="codex" aria-pressed="true">Codex</button>
-        <button id="claude" aria-pressed="false">Claude Code</button>
-      </nav>
+      <div class="engineTop"><button class="picker" id="engines" hidden popovertarget="engineMenu"></button><button class="openCenter" id="listCenter" hidden>引擎中心</button></div>
       <div class="sectionTitle"><h1>最近会话</h1><button id="refresh" class="square" aria-label="刷新会话"><svg><use href="#refreshIcon"/></svg></button></div>
       <input id="search" type="search" placeholder="搜索会话或项目" aria-label="搜索会话或项目">
       <div id="catalog"><div id="threads"></div><button id="more" hidden>加载更多</button></div>
@@ -184,6 +181,11 @@
         <label class="appearance" title="外观模式"></label>
         <button id="reload" class="square" aria-label="重新读取"><svg><use href="#refreshIcon"/></svg></button>
       </header>
+      <div id="engineBar" hidden><button id="activePicker" class="picker" popovertarget="engineMenu"></button><button class="openCenter" id="chatCenter" hidden>引擎中心</button></div>
+      <div id="welcome" hidden>
+        <b aria-hidden="true">✦</b><h2>今天想做什么？</h2>
+        <button>规划桌面文件整理</button><button>分析一段代码</button><button>总结一份文档</button>
+      </div>
       <div id="history" hidden><div id="messages"></div></div>
       <div id="bottom" hidden>
         <details id="progress" hidden><summary></summary><ol></ol></details>
@@ -192,14 +194,17 @@
           <strong id="approvalTitle"></strong><pre id="details"></pre>
           <div><button id="reject">拒绝</button><button id="approve" class="primary">允许本次</button></div>
         </div>
-        <div id="options">
+        <div id="options"><button type="button" id="configure" hidden>配置助手</button>
           <label for="model">模型</label>
           <select id="model" aria-label="选择模型"></select>
           <select id="effort" aria-label="推理强度" title="推理强度" hidden></select>
           <button type="button" id="retryModels" hidden aria-label="刷新模型目录">刷新</button>
           <div id="activity" role="status"></div>
         </div>
+        <input type="file" id="documentInput" hidden accept="text/plain,.md,.txt,.csv,.json,.log,.js,.py,.ts">
+        <button id="attachment" type="button" hidden></button>
         <form id="composer">
+          <button type="button" class="square" id="attachText" aria-label="添加文本附件，最大 64 KB" title="添加文本附件，最大 64 KB" hidden><svg><use href="#plus"/></svg></button>
           <textarea rows="1" id="prompt" placeholder="给 Codex 发消息…" aria-label="消息"></textarea>
           <button id="send" class="primary square" aria-label="发送"><svg><use href="#arrow"/></svg></button>
           <button id="stop" type="button" class="square" aria-label="停止任务" hidden>■</button>
@@ -233,5 +238,29 @@
       <button id="confirm" class="primary">继续</button>
     </form>
   </dialog>
+      <div popover id="engineMenu">
+        <strong>选择引擎</strong>
+        <button id="assistant"><i>✦</i>智能助手<small>内置</small></button>
+        <button id="codex"><i>❯_</i>Codex<small></small></button>
+        <button id="claude"><i>✳</i>Claude Code<small></small></button>
+        <button id="engineSettings">引擎中心 <span>›</span></button>
+      </div>
+      <dialog id="providerPanel" aria-labelledby="centerTitle">
+        <header><h2 id="centerTitle">引擎中心</h2><button type="button" id="closeProvider" aria-label="关闭">×</button></header>
+        <div id="centerList">
+          <div class="engineSource"><small id="detected"></small><button id="scanEngines">重新检测 ↻</button></div>
+          <div id="engineRows"></div><p id="centerNote"></p>
+        </div>
+        <form hidden id="providerForm" autocomplete="off"><fieldset id="providerFields">
+          <legend id="serviceType"></legend>
+          <label>服务地址<input name="base" type="url" required maxlength="1024"></label>
+          <label>模型 ID<input name="model" required maxlength="150" placeholder="填写服务商提供的模型 ID"></label>
+          <label>API Key<input name="key" type="password" autocomplete="new-password" maxlength="2048"></label>
+          <small>密钥仅保存在电脑本机。保存后对话将发送至新服务，请确认地址可信。</small>
+          <button class="primary">保存并使用</button>
+          <div><button type="button" id="cancelService">返回</button><button type="button" id="resetService"></button></div>
+        </fieldset></form>
+        <span role="alert" id="providerError"></span>
+      </dialog>
 </body>
 </html>

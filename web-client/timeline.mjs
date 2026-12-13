@@ -13,7 +13,7 @@ function element(tag, className, text) {
 }
 
 const toolLabels = {
-  Bash:"执行命令", Read:"读取文件", Write:"写入文件", Edit:"编辑文件", MultiEdit:"编辑文件",
+  ExecCommand:"执行命令", Bash:"执行命令", Read:"读取文件", Write:"写入文件", Edit:"编辑文件", MultiEdit:"编辑文件",
   Grep:"搜索内容", Glob:"查找文件", WebSearch:"搜索网页", WebFetch:"访问网页",
   Agent:"子任务", Task:"子任务", TodoWrite:"更新计划",
 };

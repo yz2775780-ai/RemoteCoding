@@ -76,7 +76,7 @@ test("computer controls both engines on start, resume and turn", async t => {
 });
 
 import shared from "./shared.cjs";
-for (const prefix of ["","claude/"]) test((prefix || "codex/")+"shared request routing and turn exclusivity", () => {
+for (const prefix of ["","claude/","assistant/"]) test((prefix || "codex/")+"shared request routing and turn exclusivity", () => {
   const work = [], replies = {pc:[],phone:[],next:[]};
   const hub = shared.sharedEngine(raw=>work.push(JSON.parse(raw)),(peer,raw)=>replies[peer].push(JSON.parse(raw)));
   const send = (peer,method,threadId="t") => hub.accept(peer, JSON.stringify({id:7,
@@ -152,4 +152,155 @@ test("old completion cannot release a newer turn, deletion clears its unanswered
   event("thread/deleted");
   hub.accept("pc",JSON.stringify({id:44,result:{answers:{}}}));
   assert.equal(calls.length,0);
+});
+
+test("assistant keeps credentials local, rejects cross-engine ids and persists interrupted turns", async t => {
+  const {default:registry} = await import("./engines.cjs");
+  const dir = await mkdtemp(join(tmpdir(),"rc-assistant-"));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const cfg = {model:"local",base:"http://127.0.0.1:1234/v1",key:"example"};
+  assert.throws(()=>registry.provider({...cfg,base:"http://example.org"}));
+  const full = registry.assistant(dir,{mode:"danger-full-access"},()=>{});
+  assert.deepEqual(full.handle("model/list").data,[]);
+  store(join(dir,"assistant.json"),cfg);
+  assert.equal(full.handle("model/list").initial,cfg.model);
+  const access = {mode:"read-only"};
+  let done;
+  const completion = new Promise(resolve=>{done=resolve});
+  const runtime = registry.assistant(dir,access,p=>{if (p.method==="turn/completed") done(p);});
+  const {thread:{id:threadId}} = runtime.handle("thread/start");
+  assert.throws(()=>runtime.handle("thread/read",{threadId:"claude:foreign"}));
+  const params = {threadId,input:[{type:"text",text:"hello"}]};
+  const {turn} = runtime.handle("turn/start",params);
+  assert.throws(()=>runtime.handle("turn/start",params));
+  runtime.handle("turn/interrupt",{threadId,turnId:turn.id});
+  assert.equal((await completion).params.turn.status,"interrupted");
+  const next = registry.assistant(dir,access,()=>{});
+  assert.equal(next.handle("thread/resume",{threadId}).thread.turns[0].status,"interrupted");
+  assert.ok(!JSON.stringify(next.handle("model/list")).includes(cfg.key));
+  next.handle("thread/delete",{threadId});
+  assert.deepEqual(next.handle("thread/list").data,[]);
+});
+
+test("attachments stay inside the assistant protocol", () => {
+  const gate=rules.createGate({mode:"read-only"});
+  const params={document:"example",input:[{type:"text",text:"summarize"}],path:"untrusted"};
+  const authorize=method=>JSON.parse(gate.authorize(JSON.stringify({id:9,method,params}))).params;
+  assert.equal(authorize("assistant/turn/start").document,"example");
+  assert.equal(authorize("assistant/turn/start").path,undefined);
+  assert.equal(authorize("claude/turn/start").document,undefined);
+  assert.equal(authorize("assistant/thread/list").document,undefined);
+});
+
+test("aionrs checks each step against computer permissions, streams and cancels", {
+  skip:!process.env.RC_TEST_ASSISTANT,timeout:30000,
+}, async t=>{
+  const {createServer}=await import("node:http");
+  const {default:{execute}}=await import("./aion-runtime.cjs");
+  const binary=process.env.RC_TEST_ASSISTANT;
+  const calls=[],events=[];
+  let file="document.txt", steps, access;
+  const fs=await import("node:fs");
+  const project=fs.realpathSync(await mkdtemp(join(tmpdir(),"rc-tools-")));
+  t.after(()=>rm(project,{recursive:true,force:true}));
+  const controller=new AbortController();
+  const server=createServer(async (req,res)=>{
+    let raw="";
+    for await (const chunk of req) raw+=chunk;
+    const body=JSON.parse(raw);
+    calls.push(body);
+    if (file==="cancel") { controller.abort(); return; }
+    res.writeHead(200,{"Content-Type":"text/event-stream"});
+    function chunk(delta,finish_reason=null) {
+      res.write("data: "+JSON.stringify({id:"chatcmpl-local",object:"chat.completion.chunk",
+        model:"demo",created:1,choices:[{index:0,delta,finish_reason}]})+"\n\n");
+    }
+    const index=body.messages.filter(m=>m.role==="tool").length;
+    const step=(steps || [["Read",{file_path:file}]])[index];
+    if (!step) {
+      chunk({role:"assistant",content:"done"});
+      chunk({},"stop");
+    } else {
+      chunk({role:"assistant",tool_calls:[{index:0,id:"step"+index,type:"function",
+        function:{name:step[0],arguments:JSON.stringify(step[1])}}]});
+      chunk({},"tool_calls");
+    }
+    res.end("data: [DONE]\n\n");
+  });
+  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const run=()=>execute({binary,cfg:{model:"demo",key:"example",base:"http://127.0.0.1:"+server.address().port+"/v1"},
+    signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)]),turn:{id:"local",items:[]},
+    project,access,document:"attachment-marker",messages:[{content:"previous question"},{content:"Read document.txt"}],
+    send:(method,p)=>events.push([method,p])});
+  await run();
+  assert.deepEqual(calls[0].tools.map(tool=>tool.function.name),["Read"]);
+  assert.match(JSON.stringify(calls[0].messages),/previous question/);
+  assert.match(calls[1].messages.find(m=>m.role==="tool").content,/attachment-marker/);
+  assert.ok(events.some(([method,p])=>method==="item/agentMessage/delta" && p.delta==="done"));
+  file="../example.txt";
+  await run();
+  assert.match(calls[3].messages.find(m=>m.role==="tool").content,/电脑权限/);
+  const target=join(project,"sample.txt");
+  const write=["Write",{file_path:"sample.txt",content:"first"}];
+  steps=[write];
+  await run();
+  assert.equal(fs.existsSync(target),false);
+  access={mode:"workspace-write",workspace:project};
+  fs.symlinkSync(tmpdir(),join(project,"outside"),"dir");
+  const {authorizeTool}=await import("./aion-runtime.cjs");
+  assert.equal(authorizeTool({name:"Write",args:{file_path:join(project,"outside","file")}},access,project),false);
+  assert.equal(authorizeTool({name:"ExecCommand",args:{cmd:"pwd"}},access,project),false);
+  steps=[write,["Read",{file_path:"sample.txt"}],
+    ["Edit",{file_path:"sample.txt",old_string:"first",new_string:"second"}]];
+  await run();
+  assert.equal(await readFile(target,"utf8"),"second");
+  if(process.platform!=="win32") {
+    access={mode:"danger-full-access"};
+    steps=[["ExecCommand",{cmd:'test -z "$API_KEY" && cat sample.txt'}]];
+    await run();
+    assert.match(calls.at(-1).messages.at(-1).content,/second/);
+    steps=[["ExecCommand",{cmd:"echo $$ > shell.pid; sleep 20"}]];
+    const pidFile=join(project,"shell.pid");
+    const timer=setInterval(()=>{if(fs.existsSync(pidFile)) controller.abort();},30);
+    try { await assert.rejects(run()); } finally {clearInterval(timer);}
+    const pid=Number(await readFile(pidFile,"utf8"));
+    assert.ok(pid>1);
+    assert.throws(()=>process.kill(pid,0),{code:"ESRCH"});
+    return;
+  }
+  file="cancel";
+  await assert.rejects(run());
+  assert.ok(controller.signal.aborted);
+});
+
+test("engine center isolates credentials, rejects remote writes and starts without Codex",async t=>{
+  const {fork}=await import("node:child_process");
+  const {once}=await import("node:events");
+  const dir=await mkdtemp(join(tmpdir(),"rc-center-"));
+  const proc=fork(new URL("./worker.cjs",import.meta.url),["local",'{"mode":"read-only"}'],{
+    env:{...process.env,HOME:dir,PATH:"",REMODEX_DEVICE_STATE_DIR:join(dir,"local"),RC_AIONCORE:""},
+    stdio:["ignore","ignore","ignore","ipc"]});
+  t.after(async()=>{if(proc.connected){const finished=once(proc,"exit");proc.send({stop:true});await finished}await rm(dir,{recursive:true,force:true})});
+  const {mkdir}=await import("node:fs/promises");
+  await mkdir(join(dir,"local"),{recursive:true});
+  let id=0;
+  const call=async(method,params={},local=false)=>{
+    const response=once(proc,"message",{signal:AbortSignal.timeout(12000)});
+    proc.send({client:"pc",payload:JSON.stringify({id:++id,method,params}),local});
+    return JSON.parse((await response)[0].payload);
+  };
+  assert.ok((await once(proc,"message",{signal:AbortSignal.timeout(12000)}))[0].ready);
+  assert.ok((await call("initialize")).result);
+  const cfg={name:"assistant",base:"https://example.org/v1",model:"demo",key:"fake-provider-key"};
+  assert.ok((await call("web/configure",cfg)).error);
+  assert.ok((await call("web/install",{name:"codex"})).error);
+  assert.ok((await call("web/install",{name:"invalid"},true)).error);
+  assert.ok((await call("web/configure",cfg,true)).result.ok);
+  const status=(await call("web/engines")).result;
+  assert.equal(status.details.assistant.custom,true);
+  assert.ok(!JSON.stringify(status).includes(cfg.key));
+  assert.equal((await call("assistant/model/list")).result.initial,"demo");
+  assert.ok((await call("web/configure",{name:"assistant",reset:true},true)).result.ok);
+  assert.deepEqual((await call("assistant/model/list")).result.data,[]);
 });

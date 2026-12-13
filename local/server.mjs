@@ -64,10 +64,8 @@ function reset() {
   store(keyFile, { digest });
   return key;
 }
-function installed(tool) {
-  const names = process.platform === "win32" ? (tool === "codex" ? ["codex.cmd","codex.exe"] : ["claude.exe"]) : [tool];
-  return process.env.PATH.split(delimiter).some(dir => names.some(name => existsSync(join(dir, name))));
-}
+import registry from "./engines.cjs";
+const { installed } = registry;
 
 function forget(client) {
   if (client && local.child?.connected) local.child.send({forget:client});
@@ -280,7 +278,7 @@ server.on("upgrade", (req, socket, head) => {
         if (owner !== ws || !valid(token)) return ws.close();
         ws.on("message", raw => {
           if (owner !== ws || !valid(token) || !local.child?.connected) return ws.close();
-          local.child.send({ client:ws.client, payload:raw.toString() });
+          local.child.send({ local:true, client:ws.client, payload:raw.toString() });
         });
         ws.send('{"ready":true}');
       } catch { ws.close(4010); }

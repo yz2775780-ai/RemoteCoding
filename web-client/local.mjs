@@ -6,7 +6,7 @@ let refreshVersion = 0, relayState;
 const statusNames = { connected:"已连接", connecting:"连接中", starting:"启动中", off:"未开启",
   disconnected:"重连中", error:"启动失败" };
 
-async function call(action, args = {}) {
+export async function call(action, args = {}) {
   const res = await fetch("/api/" + action, { method:"POST", headers:{
     "Content-Type":"application/json", "X-Local-Session":token() || "",
   }, body:JSON.stringify(args) });
@@ -84,7 +84,7 @@ function accessChoice() {
   root.required = !root.disabled;
   el("accessHint").textContent = ({
     "read-only":"查看和分析文件，不允许修改项目。",
-    "workspace-write":"仅在指定项目内修改文件。Claude Code 仅使用文件工具。",
+    "workspace-write":"仅在指定项目内修改文件。智能助手和 Claude Code 仅使用文件工具。",
     "danger-full-access":"允许执行命令、修改和删除文件。请确保所有已配对设备均可信。",
   })[mode];
 }
