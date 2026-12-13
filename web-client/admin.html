@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#f7f8fa">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icon.svg">
+<title>RemoteCoding · 公网管理</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="admin.mjs"></script>
+</head>
+<body>
+<main id="localGate">
+  <form id="loginForm">
+    <div class="brand"><img src="icon.svg" width="32" alt=""> RemoteCoding</div>
+    <h1>公网管理</h1>
+    <p>在电脑的本机管理面板开启公网管理，使用单独生成的密钥登录。</p>
+    <input id="secret" type="password" required autocomplete="off" placeholder="公网管理密钥" aria-label="公网管理密钥">
+    <button class="primary" id="submit">连接工作台</button>
+    <small id="note" role="status">请勿输入本机管理密钥</small>
+    <a href="./">返回手机聊天 ↗</a>
+  </form>
+</main>
+<dialog id="adminPanel" aria-label="公网管理">
+  <header><h2>公网管理</h2><button id="logout">退出</button></header>
+  <section>
+    <div class="panelRow"><strong>手机聊天</strong><span id="remoteStatus"></span></div>
+    <p>关闭聊天后，仍可在此重新开启。</p>
+    <div class="panelRow"><button class="primary" id="switch"></button></div>
+    <div class="panelRow" style="margin-top:10px"><button id="qr">显示配对二维码</button><button id="rotate">重置二维码</button></div>
+    <div id="codeBox" hidden><canvas id="qrCanvas"></canvas><small id="countdown"></small></div>
+    <p role="status" id="result"></p>
+  </section>
+  <section><strong>已信任的手机</strong><p>一次仅允许一部手机在线。</p><div id="phones"></div></section>
+</dialog>
+</body>
+</html>

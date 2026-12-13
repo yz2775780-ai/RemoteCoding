@@ -1,33 +1,17 @@
-# 安装与升级
+# 从源码启动与升级
 
-## 选择与验证
+适用于 macOS、Windows 和 Linux。无需编译桌面程序或购买服务器。下载本仓库源码后在固定目录运行，勿用管理员权限。不要直接执行来源不明的脚本。
 
-- macOS 和 Linux 执行 `uname -sm`。Darwin 选 macos，Linux 选 linux。arm64 或 aarch64 选 arm64，x86_64 选 x64。Mac 如在转译环境，`sysctl -n hw.optional.arm64` 返回 1 时选 arm64。
-- Windows 在 PowerShell 执行 `[System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture`，Arm64 选 windows-arm64，X64 选 windows-x64。无法识别时先核对系统信息。
-- 从本项目 Releases 下载对应平台的 ZIP 和同一版本的 SHA256SUMS。逐字比对相应文件名和摘要。该版没有开发者身份签名和苹果公证。系统可能阻止首次启动，摘要可检查下载完整性，无法证明发布者身份。不要关闭系统保护。
-- 将下列文件名替换为实际路径。macOS 用 `shasum -a 256 "文件名"`，Linux 用 `sha256sum "文件名"`，PowerShell 用 `Get-FileHash -Algorithm SHA256 "文件名"`。先核对 ZIP，再完整解压，按同样方法核对 START-HERE.md 里的程序摘要。包内摘要只能发现不一致。来源不明、摘要不符或被系统拦截时停止。
+1. 在终端核对 `node -v` 与 `npm -v`。使用 Node.js 22.13 或更新版本，推荐 24 LTS。Windows 如受 PowerShell 脚本策略限制，用 npm.cmd。
+2. 按对应厂商说明安装要用的引擎。Codex 检查 `codex --version` 与 `codex login status`，登录由本人执行。Claude Code 检查 `claude --version`，按厂商条款使用 API 密钥或支持的云服务，勿用个人订阅代替 API 授权。SDK 由 npm 安装。不要把凭证交给聊天助手。
+3. 按 [README](../README.md) 获取源码，在项目根目录执行 `npm start`。首次启动和锁文件更新时会安装网页与桥接依赖，需能访问 npm。若已有服务占用 8787，先确认其归属。
+4. 首次由本人在终端保存管理密钥，打开 [本机后台](http://127.0.0.1:8787/admin) 登录。确认引擎与执行权限，按 [配对指南](usage.md) 使用手机。密钥遗失时先停止工作台，再在根目录执行 `npm run reset-key`。
+5. 保持前台终端打开。关闭浏览器不停止服务。停止时在本机后台选择「退出 RemoteCoding」，或在启动终端按 Ctrl+C。重启重复 `npm start`。
 
-## 在本机启动
+## 从旧版安装包迁移
 
-1. 程序自带运行时，无需拉源码或为工作台安装 npm。准备 Codex CLI，运行 `codex --version` 和 `codex login status`，需要登录时本人执行 `codex login`。仅使用 Codex 可跳过下方 Claude Code 步骤。
-2. 用普通用户在解压目录打开终端。macOS 和 Linux 校验通过后若缺执行位，执行 `chmod u+x ./RemoteCoding`。依次执行 `./RemoteCoding install` 和 `./RemoteCoding start`。Windows PowerShell 依次执行 `.\RemoteCoding.exe install` 和 `.\RemoteCoding.exe start`。安装失败时先排错。
-3. 首次在本人可见终端保存管理密钥。保持前台终端开启。打开[本机聊天](http://127.0.0.1:8787/)和[管理后台](http://127.0.0.1:8787/admin)，本人登录，检查引擎。需要手机时继续[配对](usage.md)。本机使用无需服务器。
-4. 退出后再次使用只需在原目录执行对应的 start 命令。关闭网页不会退出程序。可在本机后台按需开启登录启动。
+保存任务，关闭旧版登录启动，退出旧工作台。先备份用户主目录下的 `.rc-free`，保留旧程序以便回退。源码版使用独立的 `.remoteCoding`，不会自动迁移旧版密钥、设备配对和权限。首次用新密钥登录，检查权限并重新扫码。不要把旧目录整个复制过去。CLI 的项目和登录由各引擎自行管理。
 
-## 升级、回退与卸载
+## 更新源码
 
-先保存任务，记录权限和登录启动选项，关闭登录启动，按[退出说明](usage.md)停止工作台及独立服务。安全备份用户主目录下的 `.rc-free` 并保留旧版压缩包，备份含敏感信息，勿上传。使用旧版 `./RemoteCoding uninstall` 或 `.\RemoteCoding.exe uninstall` 卸载程序，配置与配对保留。再按上文安装新版，确认权限、会话和手机连接后按需恢复登录启动。回退时先停用并卸载新版，再安装已验证的旧版。配置不兼容时保留新旧两份备份，请用户确认后再恢复。
-
-## 可选的 Claude Code
-
-先按厂商说明安装 Claude Code 和 Node.js（含 npm），检查 `claude --version` 和 `npm --version`。使用本人获准的 API 密钥或受支持的云服务，不能用个人订阅登录代替。请在本机自行配置，勿把凭证发给安装助手。阅读并接受厂商条款后，在 macOS、Linux 终端或 Windows PowerShell 执行以下命令，再重启工作台。
-
-```
-npm install --prefix "$HOME/.rc-free/claude" --ignore-scripts --omit=optional --no-audit --no-fund @anthropic-ai/claude-agent-sdk@0.3.325
-```
-
-该依赖由用户单独安装。卸载时如不再需要，可在确认没有其他文件后移除个人目录下的 `.rc-free/claude`。
-
-## 从源码版切换
-
-保存任务并关闭源码版登录启动，退出工作台，保留源码版的原有数据目录。安装包独立使用 `.rc-free`，如之前用过安装包，请核对原有权限和配对。首次使用需保存新密钥并重新扫码。不要直接覆盖数据目录。
+退出服务，备份 `.remoteCoding`，保护备份中的密钥。核对 `git status`，没有本地改动时用 `git pull --ff-only` 更新，或将新版本解压到独立目录。重新运行 `npm start`。如需退回，退出后在旧版本目录启动。不要同时运行两个工作台。

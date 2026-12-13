@@ -1,5 +1,5 @@
 # 第三方声明
 
-RemoteCoding 基于 Emanuele Di Pietro 的 Remodex 项目开发。上游采用 [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)。RemoteCoding 对网页交互、设备配对和连接管理进行了修改。
+本项目基于 Emanuele Di Pietro 的 [Remodex](https://github.com/Emanuele-web04/remodex)，保留 [Apache-2.0](LICENSE) 及 [修改说明](NOTICE)。
 
-Codex CLI、Claude Code 和 Claude Agent SDK 由用户另行安装，未随程序分发。软件版本的完整第三方许可文本、版权声明和适用的修改说明随对应安装包提供。
+源码仓不附带 Node.js、Go、Codex CLI、Claude Code 或 Claude Agent SDK 二进制。npm 依赖由各模块的 package.json 与 package-lock.json 指定，按其原许可使用。Claude Agent SDK 和各引擎的使用受供应商条款约束。另行分发构建产物前须核对其包含的依赖、许可和署名。项目许可不授予第三方商标权。

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#f7f8fa">
+  <meta name="apple-mobile-web-app-title" content="RemoteCoding">
+  <title>RemoteCoding · 工作台</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="rich.css">
+  <link rel="stylesheet" href="katex.css">
+  <script defer src="highlight.js"></script>
+  <script defer src="katex.js"></script>
+  <script defer src="nacl-fast.min.js"></script>
+  <script defer src="jsQR.js"></script>
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <svg hidden xmlns="http://www.w3.org/2000/svg">
+    <symbol id="scan" viewBox="0 0 24 24"><path d="M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M3 12h18"/></symbol>
+    <symbol id="pic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 19 5-5 3 3 5-6 4 5"/></symbol>
+    <symbol id="paste" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="5" rx="2"/><path d="M8 5H6q-2 0-2 2v13q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-2M9 12h6m-6 4h4"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="refreshIcon" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7m2-14v7h-7"/></symbol>
+    <symbol id="theme-system" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></symbol>
+    <symbol id="theme-dark" viewBox="0 0 24 24"><path d="M21 14A9.3 9.3 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z"/></symbol>
+    <symbol id="theme-light" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+  </svg>
+  <template id="theme-picker">
+    <svg aria-hidden="true"><use href="#theme-system"/></svg>
+    <select aria-label="外观模式">
+      <option value="system">跟随系统</option>
+      <option value="light">浅色</option>
+      <option value="dark">深色</option>
+    </select>
+  </template>
+  <main id="localGate" hidden>
+    <form id="loginForm">
+      <div class="brand"><img src="icon.svg" alt="">RemoteCoding</div>
+      <h1>登录本机工作台</h1>
+      <p id="loginNote" role="status"></p>
+      <input id="keyInput" type="password" autocomplete="current-password" aria-label="管理密钥" placeholder="输入管理密钥" required>
+      <button class="primary" id="signIn">登录工作台</button>
+      <button type="button" id="gateAdmin" hidden>打开管理面板</button>
+      <small>本机聊天无需远程服务器</small>
+    </form>
+  </main>
+  <dialog id="adminPanel" aria-labelledby="managerTitle">
+    <div class="adminContent">
+      <header><div class="brand"><img src="icon.svg" alt="">RemoteCoding</div><span id="serviceStatus">读取中</span></header>
+      <div class="panelRow"><h2 id="managerTitle" tabindex="-1" autofocus>本机管理</h2><button id="backChat">返回聊天 ↗</button></div>
+      <section>
+        <div class="panelRow"><strong>手机远程访问</strong><span id="remoteStatus"></span></div>
+        <p><span id="phoneStatus"></span>关闭远程不影响本机聊天。</p>
+        <form id="relayForm">
+          <fieldset id="relayMode" disabled aria-label="连接方式">
+            <label hidden><input type="radio" name="network" value="community" disabled>官方公益中继<small>推荐 · 无需自备服务器</small></label>
+            <label><input type="radio" name="network" value="custom">自建中继<small>使用自己的服务器</small></label>
+            <label><input type="radio" name="network" value="local">仅本机<small>只在这台电脑上使用</small></label>
+          </fieldset>
+          <div id="customRelay" hidden>
+            <input id="relayInput" disabled type="url" placeholder="wss://域名/relay" aria-label="中继服务器地址" required>
+            <div class="panelRow"><small>还没有中继？让 AI 在解压目录读取 docs/deployment.md。</small><button type="button" id="copySetup">复制部署指令</button></div>
+            <textarea id="setupText" aria-label="AI 部署指令" hidden readonly>请读取解压目录的 AGENTS.md 和 docs/deployment.md，帮我配置自建中继。先核对已有服务与权限，列出缺少的信息，验证后告诉我手机网址和电脑应填的 WSS 地址。保留原连接，等我确认再切换。</textarea>
+          </div>
+          <div class="panelRow relayActions"><small id="relayHint"></small><button type="button" id="cancelRelay" hidden>取消</button><button class="primary" id="enableRemote" disabled>开启远程</button><button id="disableRemote" type="button" data-action="disable" hidden>关闭远程</button></div>
+        </form>
+        <div id="pairActions" hidden>
+          <div class="panelRow"><button id="showCode" data-action="qr">显示配对二维码</button><button id="rotate" data-action="rotate">重置二维码</button></div>
+          <div id="codeBox" hidden><canvas id="qrCanvas" aria-label="手机配对二维码"></canvas><small id="countdown"></small></div>
+          <small>只连接可信中继。用手机打开同域名的 HTTPS 网页扫码。</small>
+          <label class="startupOption"><input id="autoRemote" type="checkbox" data-action="auto-remote" disabled>启动工作台时开启远程</label>
+          <small id="autoHint">请先连接中继</small>
+        </div>
+      </section>
+      <p id="panelNote" role="status"></p>
+      <section class="adminSettings">
+        <details>
+          <summary>执行权限<span id="accessSummary"></span></summary>
+          <form id="accessForm">
+            <select aria-label="执行权限" id="accessMode" disabled>
+              <option value="read-only">只读</option>
+              <option value="workspace-write">工作区读写</option>
+              <option value="danger-full-access">完全访问</option>
+            </select>
+            <input id="accessRoot" aria-label="项目目录" placeholder="项目文件夹的绝对路径" hidden disabled>
+            <p id="accessHint"></p>
+            <small>Codex 和 Claude Code 共用此设置，已配对手机自动跟随。</small>
+            <div class="panelRow"><span id="accessNote" role="status"></span><button id="saveAccess" disabled>保存权限</button></div>
+          </form>
+        </details>
+        <details>
+          <summary>已信任的手机<span><span id="phoneCount">0</span> 台</span></summary>
+          <p>同一时间仅一部手机在线。换码保留已有配对。</p>
+          <div id="phones"></div>
+          <button class="danger" data-action="emergency">紧急断开并撤销全部配对</button>
+        </details>
+        <details>
+          <summary>公网管理<span id="controlStatus"></span></summary>
+          <p>请先连接中继。开启公网管理后，关闭远程只断开手机聊天，仍能从公网重新开启。请妥善保存独立密钥。</p>
+          <a id="controlLink" target="_blank" rel="noreferrer" hidden>打开公网管理页 ↗</a>
+          <button id="controlOn" data-action="control-on" disabled>开启公网管理</button>
+          <button id="controlOff" data-action="control-off" hidden>关闭并注销公网密钥</button>
+        </details>
+        <details>
+          <summary>启动与退出<span id="startupSummary"></span></summary>
+          <p><span id="platform"></span> · <span id="chatStatus"></span></p>
+          <p id="cliState"></p>
+          <label class="startupOption"><input id="loginStartup" type="checkbox" data-action="login-startup" disabled>登录系统后启动工作台</label>
+          <div class="panelRow"><strong>本机服务</strong><button class="danger" data-action="shutdown">退出 RemoteCoding</button></div>
+          <small>关闭浏览器后继续运行。退出服务会中断任务并断开手机连接。</small>
+        </details>
+        <details>
+          <summary>模型服务<span>可选</span></summary>
+          <p>已有模型服务？继续使用本机配置即可。需要新套餐时，可前往我们的订阅商城。</p>
+          <a class="offerLink" href="https://api.superclaude.org/?utm_source=remotecoding&amp;utm_medium=app&amp;utm_campaign=coding_plan&amp;utm_content=admin" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">查看 Coding 优惠订阅 ↗</a>
+          <label class="offerPreference"><input type="checkbox" id="showOffer" checked>显示订阅入口</label>
+          <small>仅影响当前浏览器的侧栏。</small>
+        </details>
+        <details>
+          <summary>账号与安全</summary>
+          <button data-action="new-key">重置管理密钥</button>
+          <details><summary>近期操作</summary><pre id="localEvents"></pre></details>
+        </details>
+      </section>
+    </div>
+  </dialog>
+  <main id="pair">
+    <header><div class="brand"><img src="icon.svg" alt="">RemoteCoding</div><label class="appearance" title="外观模式"></label></header>
+    <section class="welcome">
+      <div class="art" aria-hidden="true">
+        <div class="screen"><span>›_</span><i></i><i></i><i></i></div>
+        <div class="phone"><svg><use href="#scan"/></svg></div>
+      </div>
+      <h1 id="greeting">连接你的电脑</h1>
+      <p id="instructions">在电脑管理面板开启远程访问<br>扫描配对二维码，继续你的开发会话。</p>
+      <p id="notice" role="status"></p>
+      <button id="reconnect" class="primary" hidden>重新连接</button>
+      <button id="scanButton" class="primary"><svg><use href="#scan"/></svg>扫描二维码</button>
+      <div class="alternatives">
+        <button id="album"><svg><use href="#pic"/></svg>相册导入</button>
+        <button id="manual"><svg><use href="#paste"/></svg>粘贴配对信息</button>
+      </div>
+      <input id="image" type="file" accept="image/*" hidden>
+      <button id="forget" hidden>忘记此设备</button>
+    </section>
+    <footer><svg><use href="#lock"/></svg>端到端加密 · 任务在你的电脑上运行</footer>
+  </main>
+  <main id="workspace" hidden>
+    <aside>
+      <header><div class="brand"><svg aria-hidden="true" viewBox="0 0 64 64"><path d="m15 20 12 12-12 12m18 0h15" stroke-width="5"/></svg>RemoteCoding</div>
+        <label class="appearance" title="外观模式"></label>
+        <button id="new" class="primary square" aria-label="新建会话"><svg><use href="#plus"/></svg></button>
+      </header>
+      <nav id="engines" aria-label="选择开发工具" hidden>
+        <button id="codex" aria-pressed="true">Codex</button>
+        <button id="claude" aria-pressed="false">Claude Code</button>
+      </nav>
+      <div class="sectionTitle"><h1>最近会话</h1><button id="refresh" class="square" aria-label="刷新会话"><svg><use href="#refreshIcon"/></svg></button></div>
+      <input id="search" type="search" placeholder="搜索会话或项目" aria-label="搜索会话或项目">
+      <div id="catalog"><div id="threads"></div><button id="more" hidden>加载更多</button></div>
+      <a id="offer" href="https://api.superclaude.org/?utm_source=remotecoding&amp;utm_medium=app&amp;utm_campaign=coding_plan&amp;utm_content=sidebar" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
+        <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M5 6h22a2 2 0 0 1 2 2v5a3 3 0 0 0 0 6v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5a3 3 0 0 0 0-6V8a2 2 0 0 1 2-2Z"/>
+          <path d="m12 20 8-8"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="20" r="1"/>
+        </svg>
+        <span><strong>Coding 优惠订阅</strong><small>Codex · Claude Code 套餐</small></span>
+        <span aria-hidden="true">↗</span>
+      </a>
+      <footer><button id="manage" hidden>管理面板</button><span class="dot"></span><strong id="device"></strong><button id="disconnect">断开</button></footer>
+    </aside>
+    <section id="chat">
+      <div id="empty">选择一个会话，或新建会话</div>
+      <header hidden id="chatHead">
+        <button id="return" class="square" aria-label="返回列表"><svg><use href="#back"/></svg></button>
+        <div><h2 id="title"></h2><span id="directory"></span></div>
+        <label class="appearance" title="外观模式"></label>
+        <button id="reload" class="square" aria-label="重新读取"><svg><use href="#refreshIcon"/></svg></button>
+      </header>
+      <div id="history" hidden><div id="messages"></div></div>
+      <div id="bottom" hidden>
+        <details id="progress" hidden><summary></summary><ol></ol></details>
+        <form id="questions" hidden></form>
+        <div id="approval" hidden>
+          <strong id="approvalTitle"></strong><pre id="details"></pre>
+          <div><button id="reject">拒绝</button><button id="approve" class="primary">允许本次</button></div>
+        </div>
+        <div id="options">
+          <label for="model">模型</label>
+          <select id="model" aria-label="选择模型"></select>
+          <select id="effort" aria-label="推理强度" title="推理强度" hidden></select>
+          <button type="button" id="retryModels" hidden aria-label="刷新模型目录">刷新</button>
+          <div id="activity" role="status"></div>
+        </div>
+        <form id="composer">
+          <textarea rows="1" id="prompt" placeholder="给 Codex 发消息…" aria-label="消息"></textarea>
+          <button id="send" class="primary square" aria-label="发送"><svg><use href="#arrow"/></svg></button>
+          <button id="stop" type="button" class="square" aria-label="停止任务" hidden>■</button>
+        </form>
+      </div>
+    </section>
+    <div id="alert" role="alert" hidden><span></span><button aria-label="关闭提示"><svg><use href="#close"/></svg></button></div>
+  </main>
+  <dialog id="threadMenu" aria-label="会话操作">
+    <button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>删除会话</button>
+  </dialog>
+  <dialog id="deleteDialog" aria-labelledby="deleteTitle">
+    <h2 id="deleteTitle">删除这条会话？</h2>
+    <b></b>
+    <p>将从电脑上永久删除这条会话，所有连接设备都会同步移除。此操作无法撤销，项目文件不受影响。</p>
+    <p role="alert"></p>
+    <footer><button autofocus>取消</button><button class="danger">确认删除</button></footer>
+  </dialog>
+  <dialog id="viewer">
+    <header><h2></h2><a download>下载</a><button class="square" aria-label="关闭预览">×</button></header>
+    <section></section>
+  </dialog>
+  <dialog id="modal">
+    <header><h2 id="heading"></h2><button id="dismiss" class="square" aria-label="关闭"><svg><use href="#close"/></svg></button></header>
+    <video id="camera" muted playsinline hidden></video>
+    <form id="entry">
+      <p id="hint"></p>
+      <textarea rows="5" id="json" spellcheck="false" autocorrect="off" autocomplete="off" aria-label="配对信息" hidden></textarea>
+      <input id="cwd" placeholder="/path/project 或 D:\Projects\app" aria-label="电脑项目绝对路径" autocapitalize="off" spellcheck="false" hidden>
+      <p id="validation" role="alert"></p>
+      <button id="confirm" class="primary">继续</button>
+    </form>
+  </dialog>
+</body>
+</html>

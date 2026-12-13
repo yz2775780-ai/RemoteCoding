@@ -1,0 +1,44 @@
+{
+  "name": "remodex",
+  "version": "4.0.0",
+  "description": "Local bridge between Codex and the Remodex mobile app. Run `remodex up` to start.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Emanuele-web04/remodex.git",
+    "directory": "phodex-bridge"
+  },
+  "homepage": "https://github.com/Emanuele-web04/remodex#readme",
+  "bugs": {
+    "url": "https://github.com/Emanuele-web04/remodex/issues"
+  },
+  "main": "src/index.js",
+  "bin": {
+    "remodex": "bin/remodex.js",
+    "remodex-jsonl-diagnose": "bin/remodex-jsonl-diagnose.js"
+  },
+  "files": [
+    "bin/",
+    "src/"
+  ],
+  "scripts": {
+    "start": "node ./bin/remodex.js up",
+    "test": "node --test ./test/*.test.js"
+  },
+  "keywords": [
+    "remodex",
+    "codex",
+    "bridge",
+    "cli"
+  ],
+  "author": "Emanuele Di Pietro",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.325",
+    "qrcode-terminal": "^0.12.0",
+    "smol-toml": "1.9.1",
+    "ws": "^8.21.0"
+  },
+  "private": true,
+  "remoteCodingNotice": "Modified by RemoteCoding contributors; see NOTICE."
+}
